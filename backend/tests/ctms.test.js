@@ -55,7 +55,10 @@ beforeAll(async () => {
     });
   const uri = process.env.TEST_MONGO_URI || replica.getUri();
   const uniqueDb = "ctms_test_" + new mongoose.Types.ObjectId();
-  await connect(uri, { dbName: uniqueDb });
+  await connect(uri, {
+    dbName: uniqueDb,
+    runtimeAdapters: { os: require("node:os") },
+  });
   app = createApp(config);
   passwordHash = await bcrypt.hash(password, 4);
 });
@@ -118,9 +121,8 @@ function login(role, secret = password) {
 async function as(role) {
   const response = await login(role).expect(200);
   return (method, path, body) => {
-    const req = request(app)
-      [method]("/api" + path)
-      .set("Authorization", "Bearer " + response.body.accessToken);
+    const req = request(app)[method]("/api" + path);
+    req.set("Authorization", "Bearer " + response.body.accessToken);
     return body === undefined ? req : req.send(body);
   };
 }
