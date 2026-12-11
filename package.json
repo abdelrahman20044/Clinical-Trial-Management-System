@@ -1,0 +1,30 @@
+{
+  "name": "clinical-trial-management-system",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w backend",
+    "dev:web": "npm run dev -w frontend",
+    "seed": "npm run seed -w backend",
+    "test:api": "npm test -w backend",
+    "test:web": "npm test -w frontend",
+    "build": "npm run build -w frontend",
+    "lint": "eslint backend frontend",
+    "format:check": "prettier --check backend frontend package.json compose.yml .github README.md",
+    "format": "prettier --write backend frontend package.json compose.yml .github README.md"
+  },
+  "devDependencies": {
+    "eslint": "^9",
+    "@eslint/js": "^9",
+    "globals": "^16",
+    "eslint-plugin-react-hooks": "^5",
+    "eslint-plugin-react": "^7",
+    "prettier": "^3"
+  }
+}
