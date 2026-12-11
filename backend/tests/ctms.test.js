@@ -215,6 +215,60 @@ test("logout refuses a missing CSRF header and then revokes refresh and access",
     .set("Authorization", "Bearer " + response.body.accessToken)
     .expect(401);
 });
+test("logout revokes the tab's session when the browser cookie belongs to a different account", async () => {
+  const first = await login("CRC").expect(200);
+  const second = await login("CRA").expect(200);
+  const response = await request(app)
+    .post("/api/auth/logout")
+    .set(authHeaders)
+    .set("Cookie", cookie(second))
+    .set("Authorization", "Bearer " + first.body.accessToken)
+    .expect(204);
+  expect(response.headers["set-cookie"]).toBeUndefined();
+  await request(app)
+    .get("/api/me")
+    .set("Authorization", "Bearer " + first.body.accessToken)
+    .expect(401);
+  await request(app)
+    .post("/api/auth/refresh")
+    .set(authHeaders)
+    .set("Cookie", cookie(second))
+    .expect(200);
+});
+test("concurrent account changes preserve an active admin and revoke the changed account's sessions", async () => {
+  const first = fixture.users.Admin;
+  const a = await as("Admin");
+  await a("put", "/users/" + oid(first).toUpperCase(), {
+    name: first.name,
+    role: "CRC",
+    active: true,
+  }).expect(409);
+  fixture.users.SecondAdmin = await User.create({
+    email: "second-admin@test.example",
+    name: "Second admin",
+    role: "Admin",
+    passwordHash,
+  });
+  const second = fixture.users.SecondAdmin;
+  const b = await as("SecondAdmin");
+  const demote = (api, user) =>
+    api("put", "/users/" + oid(user), {
+      name: user.name,
+      role: "CRC",
+      active: false,
+    });
+  const [left, right] = await Promise.all([
+    demote(a, second),
+    demote(b, first),
+  ]);
+  const statuses = [left.status, right.status].sort();
+  expect(statuses[0]).toBe(200);
+  expect([401, 403]).toContain(statuses[1]);
+  expect(await User.countDocuments({ role: "Admin", active: true })).toBe(1);
+  const [survivor, revoked] = left.status === 200 ? [a, b] : [b, a];
+  await survivor("get", "/me").expect(200);
+  await revoked("get", "/me").expect(401);
+});
 test("role and resource authorization deny cross-study and cross-site access", async () => {
   const crc = await as("CRC");
   const cra = await as("CRA");
@@ -234,6 +288,14 @@ test("role and resource authorization deny cross-study and cross-site access", a
     code: "X",
   }).expect(403);
   const person = await register(crc);
+  await crc("get", "/analytics?study=" + oid(fixture.other)).expect(404);
+  await crc("get", "/participants?study=" + oid(fixture.other)).expect(404);
+  await crc("get", "/study-sites?study=" + oid(fixture.other)).expect(404);
+  const { body } = await crc(
+    "get",
+    "/participants?study=" + oid(fixture.study).toUpperCase(),
+  ).expect(200);
+  expect(body.items.map(oid)).toEqual([oid(person)]);
   await Assignment.deleteOne({ user: fixture.users.CRC._id });
   await crc("get", "/participants/" + oid(person)).expect(404);
   await action(crc, person, "confirm-eligibility").expect(404);
@@ -278,12 +340,18 @@ test("published protocols remain immutable and older enrollees retain their visi
   const pending = await register(crc, { code: "PENDING" });
   await eligible(crc, pending);
   const base = "/studies/" + oid(fixture.study) + "/protocols";
-  const newProtocol = { ...protocol, version: 2, templates: [templates[0]] };
+  const newProtocol = {
+    ...protocol,
+    version: 2,
+    effectiveDate: day(),
+    templates: [templates[0]],
+  };
   const { body: draft } = await ctm("post", base, newProtocol).expect(201);
   await ctm("post", base + "/" + oid(draft) + "/publish").expect(200);
   await ctm("put", base + "/" + oid(draft), newProtocol).expect(409);
   await action(crc, pending, "enroll").expect(409);
   await action(crc, pending, "refresh-screening").expect(200);
+  await action(crc, pending, "consent", { date: day(-1) }).expect(400);
   await eligible(crc, pending);
   const second = await action(crc, pending, "enroll").expect(200);
   expect(second.body.protocol).toBe(oid(draft));
@@ -308,6 +376,7 @@ test("enrollment requires eligibility and consent and concurrent retries are ide
   expect(generated).toHaveLength(2);
   expect(generated[1].scheduledDate.toISOString().slice(0, 10)).toBe(day(28));
   expect(generated[1].windowStart.toISOString().slice(0, 10)).toBe(day(26));
+  expect(generated[1].windowEnd.toISOString().slice(0, 10)).toBe(day(31));
   expect(
     await Audit.countDocuments({
       entityId: person._id,
@@ -353,6 +422,7 @@ test("withdrawal cancels pending visits and preserves completed visits and statu
   await action(crc, person, "withdraw", {
     reason: "Participant decision",
   }).expect(200);
+  await action(crc, person, "enroll").expect(409);
   const states = await Visit.find({ participant: person._id }).sort({
     templateIndex: 1,
   });
@@ -464,6 +534,19 @@ test("monthly analytics fills gaps, counts historical enrollments, and scopes ev
     [1, 2],
   ]);
   expect(body.sites).toHaveLength(1);
+  const onlyStudy = await crc("get", path).expect(200);
+  expect(onlyStudy.body).toMatchObject({
+    target: 300,
+    targetBasis: "Study site targets",
+    enrolled: 2,
+  });
+  const ctm = await as("CTM");
+  const wholeStudy = await ctm("get", path).expect(200);
+  expect(wholeStudy.body).toMatchObject({
+    target: 600,
+    targetBasis: "Study target",
+    enrolled: 3,
+  });
   await crc("get", path + "&site=" + oid(second)).expect(404);
 });
 test("development seeding is repeatable and keeps operational edits", async () => {

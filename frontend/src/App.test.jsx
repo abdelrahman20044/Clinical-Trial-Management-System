@@ -96,6 +96,32 @@ describe("CTMS workflows", () => {
       screen.queryByRole("button", { name: "Enroll participant" }),
     ).toBeNull();
   });
+  it("returns to sign-in when another tab has replaced the account", async () => {
+    let rotations = 0;
+    const fetcher = vi.fn(async (path) => {
+      if (path === "/api/auth/refresh") {
+        rotations += 1;
+        return response({
+          accessToken: "access-" + rotations,
+          user: { _id: String(rotations), role: "CRC", name: "Coordinator" },
+        });
+      }
+      return response({}, 401);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    app("/");
+    expect(
+      await screen.findByRole("button", { name: "Sign in" }),
+    ).toBeVisible();
+    expect(rotations).toBe(2);
+    expect(
+      fetcher.mock.calls.some(
+        ([path, options]) =>
+          !path.startsWith("/api/auth/") &&
+          options.headers.Authorization === "Bearer access-2",
+      ),
+    ).toBe(false);
+  });
   it("confirms enrollment, reloads the participant, and displays generated visits", async () => {
     let enrolled = false;
     const confirm = vi.fn().mockReturnValue(true);

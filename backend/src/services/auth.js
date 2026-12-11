@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { User, Session } = require("../models");
 const { requireRule } = require("../utils/http");
+const { transaction, lockUser, create } = require("./transaction");
 const ttl = 7 * 86400000;
 const lastTrackedRotation = "spentHashes.10079";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -56,6 +57,18 @@ function auth(config) {
     const [id, value] = raw.split(".");
     return { id, digest: hash(value) };
   }
+  function claimsFrom(bearer, ignoreExpiration = false) {
+    try {
+      return jwt.verify(bearer?.match(/^Bearer (\S+)$/)?.[1], config.secret, {
+        algorithms: ["HS256"],
+        issuer: "ctms",
+        audience: "ctms-ui",
+        ignoreExpiration,
+      });
+    } catch {
+      return null;
+    }
+  }
   async function login(req, res) {
     const { email, password } = req.input;
     const user = await User.findOne({ email, active: true })
@@ -68,12 +81,25 @@ function auth(config) {
     );
     requireRule(user && valid, "Invalid email or password.", 401);
     const refresh = randomToken();
-    const session = await Session.create({
-      user: user._id,
-      currentHash: hash(refresh),
-      expiresAt: new Date(Date.now() + ttl),
+    const { account, session } = await transaction(async (dbSession) => {
+      // Account changes and session creation must commit in the same order.
+      const account = await lockUser(
+        { _id: user._id, active: true },
+        dbSession,
+      );
+      requireRule(account, "Invalid email or password.", 401);
+      const session = await create(
+        Session,
+        {
+          user: account._id,
+          currentHash: hash(refresh),
+          expiresAt: new Date(Date.now() + ttl),
+        },
+        dbSession,
+      );
+      return { account, session };
     });
-    reply(res, user, session, refresh);
+    reply(res, account, session, refresh);
   }
   async function refresh(req, res) {
     const supplied = presented(req);
@@ -89,7 +115,7 @@ function auth(config) {
         [lastTrackedRotation]: { $exists: false },
       },
       { $set: { currentHash: hash(next) }, $push: { spentHashes: digest } },
-      { new: true },
+      { returnDocument: "after" },
     ).lean();
     if (!session) {
       await Session.updateOne(
@@ -113,7 +139,17 @@ function auth(config) {
   }
   async function logout(req, res) {
     const supplied = presented(req);
-    if (supplied) {
+    const bearer = req.get("authorization");
+    if (bearer) {
+      // A tab's signed token identifies its own session even after that token expires.
+      const claims = claimsFrom(bearer, true);
+      requireRule(claims, "Authentication required.", 401);
+      await Session.updateOne(
+        { _id: claims.sid, user: claims.sub, ...live() },
+        { $set: { revokedAt: new Date() } },
+      );
+      if (supplied && supplied.id !== claims.sid) return res.status(204).end();
+    } else if (supplied) {
       await Session.updateOne(
         {
           _id: supplied.id,
@@ -129,17 +165,8 @@ function auth(config) {
     res.clearCookie(cookieName, options).status(204).end();
   }
   async function authenticate(req, res, next) {
-    const bearer = req.get("authorization");
-    let claims;
-    try {
-      claims = jwt.verify(bearer?.match(/^Bearer (\S+)$/)?.[1], config.secret, {
-        algorithms: ["HS256"],
-        issuer: "ctms",
-        audience: "ctms-ui",
-      });
-    } catch {
-      requireRule(false, "Authentication required.", 401);
-    }
+    const claims = claimsFrom(req.get("authorization"));
+    requireRule(claims, "Authentication required.", 401);
     const session = await Session.exists({
       _id: claims.sid,
       user: claims.sub,

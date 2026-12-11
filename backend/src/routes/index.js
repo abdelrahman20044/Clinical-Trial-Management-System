@@ -96,20 +96,23 @@ function routes(config) {
     { type: "apiKey", in: "cookie", name: "ctms_refresh" },
   );
   const { login, logout, refresh, authenticate, csrf } = auth(config);
-  const limit = rateLimit({
-    windowMs: 15 * 60000,
-    limit: 30,
-    standardHeaders: "draft-8",
-    legacyHeaders: false,
-    message: { error: "Too many authentication requests. Try again later." },
-    skip: () => config.environment === "test",
-  });
+  const authLimit = (limit) =>
+    rateLimit({
+      windowMs: 15 * 60000,
+      limit,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      message: { error: "Too many authentication requests. Try again later." },
+      skip: () => config.environment === "test",
+    });
+  const loginLimit = authLimit(30);
+  const refreshLimit = authLimit(120);
   const validate =
     ({ body, query, params }) =>
     (req, res, next) => {
       req.input = body?.parse(req.body ?? {});
       req.filters = query?.parse(req.query);
-      if (params) params.parse(req.params);
+      req.resourceParams = params?.parse(req.params);
       next();
     };
   function add(method, path, summary, options, handler) {
@@ -136,7 +139,10 @@ function routes(config) {
       security: authRoute
         ? path === "/auth/login"
           ? []
-          : [{ [refreshCookie.name]: [] }]
+          : [
+              { [refreshCookie.name]: [] },
+              ...(path === "/auth/logout" ? [{ [security.name]: [] }] : []),
+            ]
         : [{ [security.name]: [] }],
       request: {
         params: pathSchema,
@@ -164,16 +170,19 @@ function routes(config) {
         429: { description: "Rate limited" },
       },
     });
+    const authMiddleware = [csrf];
+    if (path === "/auth/login") authMiddleware.push(loginLimit);
+    if (path === "/auth/refresh") authMiddleware.push(refreshLimit);
     router[method](
       path,
-      ...(authRoute ? [csrf, limit] : [authenticate]),
+      ...(authRoute ? authMiddleware : [authenticate]),
       validate({ body, query, params: pathSchema }),
       authRoute
         ? handler
         : async (req, res) => {
             const result = await handler(
               req.user,
-              req.params,
+              req.resourceParams,
               req.input,
               req.filters,
             );

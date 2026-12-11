@@ -243,7 +243,7 @@ function editStudySite(user, id, siteId, data) {
           const site = await Site.findOneAndUpdate(
             { _id: siteId },
             { $inc: { revision: 1 } },
-            { session, new: true },
+            { session, returnDocument: "after", timestamps: false },
           ).lean();
           requireRule(
             site?.status === "Available",

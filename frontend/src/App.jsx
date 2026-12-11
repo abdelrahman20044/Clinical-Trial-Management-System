@@ -28,7 +28,7 @@ const navigation = [
   ["/users", "Users", ["Admin"]],
 ];
 function Login() {
-  const { user, signIn } = useAuth();
+  const { user, signIn, startupError } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   if (user) return <Navigate to={location.state?.from || "/"} replace />;
@@ -40,6 +40,7 @@ function Login() {
         </div>
         <h1>Clinical Trial Management</h1>
         <p>Sign in to your study operations workspace.</p>
+        {startupError && <Notice error={startupError} />}
         <Form
           submit={signIn}
           onDone={() =>

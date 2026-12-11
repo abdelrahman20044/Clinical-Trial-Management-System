@@ -19,6 +19,7 @@ const User = make(
     email: String,
     role: String,
     active: { type: Boolean, default: true },
+    revision: { type: Number, default: 0 },
     passwordHash: { type: String, select: false },
   },
   [unique({ email: 1 })],

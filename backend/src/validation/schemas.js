@@ -1,6 +1,9 @@
 const { z } = require("zod");
 const { roles } = require("../config");
-const id = z.string().regex(/^[a-f0-9]{24}$/i);
+const id = z
+  .string()
+  .regex(/^[a-f0-9]{24}$/i)
+  .toLowerCase();
 const text = (max = 120) => z.string().trim().min(1).max(max);
 const reason = text(1000);
 const day = z.iso

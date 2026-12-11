@@ -253,6 +253,9 @@ export function ParticipantDetails() {
                         label="Confirmed consent date (UTC)"
                         name="date"
                         type="date"
+                        min={
+                          protocol ? date(protocol.effectiveDate) : undefined
+                        }
                         max={today()}
                         defaultValue={
                           person.consentDate

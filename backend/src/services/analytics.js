@@ -7,7 +7,7 @@ const {
   Study,
   Site,
 } = require("../models");
-const { scopeFilter } = require("./access");
+const { same, scopeFilter } = require("./access");
 const { today, addDays, requireRule } = require("../utils/http");
 
 function aggregateScope(filter) {
@@ -29,6 +29,11 @@ const countBy = (model, filter, field) =>
   ]);
 async function analytics(user, { study, site }) {
   const scope = await scopeFilter(user, study, site);
+  const useStudyTarget =
+    study &&
+    !site &&
+    (user.role === "Admin" ||
+      scope.$or.some((row) => same(row.study, study) && !row.site));
   const filter = aggregateScope(scope);
   const date = today();
   const enrolled = { ...filter, enrolledAt: { $type: "date" } };
@@ -122,10 +127,9 @@ async function analytics(user, { study, site }) {
   const siteIds = [...new Set(links.map((link) => String(link.site)))];
   const siteRows = await Site.find({ _id: { $in: siteIds } }).lean();
   const totals = new Map(siteCounts.map((row) => [String(row._id), row.count]));
-  const target =
-    study && !site
-      ? studies[0]?.target || 0
-      : links.reduce((sum, link) => sum + link.target, 0);
+  const target = useStudyTarget
+    ? studies[0].target
+    : links.reduce((sum, link) => sum + link.target, 0);
   const months = [];
   if (trend.length) {
     const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth()));
@@ -144,7 +148,7 @@ async function analytics(user, { study, site }) {
   }
   return {
     target,
-    targetBasis: study && !site ? "Study target" : "Study site targets",
+    targetBasis: useStudyTarget ? "Study target" : "Study site targets",
     enrolled: trend.at(-1)?.cumulative || 0,
     statuses,
     sites: siteRows.map((row) => ({

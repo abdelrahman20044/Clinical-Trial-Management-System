@@ -97,7 +97,7 @@ function participantAction(user, id, data) {
         );
         patch = { status: "Eligible" };
         break;
-      case "consent":
+      case "consent": {
         requireRule(
           ["Screening", "Eligible"].includes(person.status),
           "Consent cannot be changed after screening concludes.",
@@ -107,8 +107,19 @@ function participantAction(user, id, data) {
           "Consent date cannot be in the future.",
           400,
         );
+        const protocol = await get(
+          Protocol,
+          { _id: person.screeningProtocol, study: person.study },
+          session,
+        );
+        requireRule(
+          data.date >= protocol.effectiveDate,
+          "Consent date cannot precede the screening protocol's effective date.",
+          400,
+        );
         patch = { consentDate: data.date };
         break;
+      }
       case "screen-fail":
         requireRule(
           ["Screening", "Eligible"].includes(person.status),
@@ -117,7 +128,7 @@ function participantAction(user, id, data) {
         patch = { status: "Screen Failed" };
         break;
       case "enroll": {
-        if (person.enrolledAt) return person;
+        if (person.status === "Enrolled") return person;
         requireRule(
           person.status === "Eligible" && person.consentDate,
           "Confirmed eligibility and recorded consent are required.",

@@ -2,35 +2,90 @@ name: Verify CTMS
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       MONGOMS_VERSION: "8.0.16"
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan checkout and Git history
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact /repo
+          docker run --rm -v "$PWD:/repo:ro" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --log-opts="--all" /repo
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
-          cache: ${{ hashFiles('package-lock.json') && 'npm' || '' }}
-      - name: Install dependencies
-        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run test:api
-      - run: npm run test:web
-      - run: npm run build
-      - name: Compose health and repeatable seed
-        shell: bash
+          package-manager-cache: false
+      - name: Resolve lockfile if missing
+        id: lock
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit
+            echo 'generated=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v6
+        if: steps.lock.outputs.generated == 'true'
+        with:
+          name: generated-npm-lockfile
+          path: package-lock.json
+          if-no-files-found: error
+      - name: Install dependencies from the lockfile
+        id: install
+        run: npm ci --no-audit
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Formatting
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run format:check
+      - name: API integration tests against a MongoDB replica set
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:api
+      - name: Frontend tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:web
+      - name: Frontend production build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - name: Run Compose, seed twice, and verify the workflow in Chromium
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           export JWT_SECRET="$(openssl rand -hex 32)"
           export DEMO_PASSWORD="$(openssl rand -hex 18)"
-          docker compose up --build --wait
-          docker compose exec -T api npm run seed
-          docker compose exec -T api npm run seed
+          echo "::add-mask::$JWT_SECRET"
+          echo "::add-mask::$DEMO_PASSWORD"
+          docker compose up --build --wait --wait-timeout 180
           curl --fail http://localhost:8080/api/health
-      - if: always()
-        run: docker compose logs --tail=80 && docker compose down -v
+          docker compose exec -T api npm run seed
+          docker compose exec -T api npm run seed
+          browser_tools="$RUNNER_TEMP/ctms-browser"
+          npm install --prefix "$browser_tools" --no-audit playwright@1.58.2
+          "$browser_tools/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT_MODULE="$browser_tools/node_modules/playwright" node .github/scripts/browser-smoke.cjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ctms-browser-screenshots
+          path: verification-output/*.png
+          if-no-files-found: ignore
+      - name: Audit production dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit --omit=dev
+      - name: Audit all dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm audit
+      - name: Stop Compose
+        if: always()
+        run: |
+          docker compose logs --tail=80
+          docker compose down -v

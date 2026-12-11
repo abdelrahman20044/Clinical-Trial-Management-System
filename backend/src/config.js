@@ -18,6 +18,7 @@ function config() {
       process.env.MONGO_URI ||
       "mongodb://127.0.0.1:27017/ctms?replicaSet=rs0&directConnection=true",
     secureCookie: url.protocol === "https:",
+    behindProxy: process.env.TRUST_SINGLE_PROXY === "true",
   };
 }
 const roles = ["Admin", "CTM", "CRA", "PI", "CRC"];

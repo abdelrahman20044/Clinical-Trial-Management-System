@@ -1,6 +1,19 @@
 let accessToken;
+let sessionUserId;
+let sessionGeneration = 0;
 let refreshFlight;
 const sessionEnded = new EventTarget();
+function endSession() {
+  accessToken = undefined;
+  sessionUserId = undefined;
+  sessionGeneration += 1;
+  sessionEnded.dispatchEvent(new Event("ended"));
+}
+function withSessionLock(work) {
+  return navigator.locks
+    ? navigator.locks.request("ctms-session", work)
+    : work();
+}
 export function onSessionEnded(callback) {
   sessionEnded.addEventListener("ended", callback);
   return () => sessionEnded.removeEventListener("ended", callback);
@@ -31,28 +44,34 @@ async function send(path, { method = "GET", body, token = accessToken } = {}) {
 }
 export async function login(body) {
   if (refreshFlight) await refreshFlight.catch(() => {});
-  const data = await send("/auth/login", { method: "POST", body, token: null });
-  accessToken = data.accessToken;
-  return data.user;
+  return withSessionLock(async () => {
+    const data = await send("/auth/login", {
+      method: "POST",
+      body,
+      token: null,
+    });
+    accessToken = data.accessToken;
+    sessionUserId = data.user._id;
+    sessionGeneration += 1;
+    return data.user;
+  });
 }
 export function refresh() {
   if (!refreshFlight) {
     const rotate = async () => {
       const data = await send("/auth/refresh", { method: "POST", token: null });
+      if (sessionUserId && sessionUserId !== data.user._id)
+        throw Object.assign(new Error("Sign in to resume your session."), {
+          status: 401,
+        });
       accessToken = data.accessToken;
+      sessionUserId = data.user._id;
       return data.user;
     };
     // Web Locks prevent two same-origin tabs from rotating the same cookie concurrently.
-    refreshFlight = (
-      navigator.locks
-        ? navigator.locks.request("ctms-session", rotate)
-        : rotate()
-    )
+    refreshFlight = withSessionLock(rotate)
       .catch((error) => {
-        if (error.status === 401) {
-          accessToken = undefined;
-          sessionEnded.dispatchEvent(new Event("ended"));
-        }
+        if (error.status === 401) endSession();
         throw error;
       })
       .finally(() => {
@@ -63,20 +82,20 @@ export function refresh() {
 }
 export async function logout() {
   if (refreshFlight) await refreshFlight.catch(() => {});
-  const revoke = () => send("/auth/logout", { method: "POST", token: null });
-  await (navigator.locks
-    ? navigator.locks.request("ctms-session", revoke)
-    : revoke());
-  accessToken = undefined;
-  sessionEnded.dispatchEvent(new Event("ended"));
+  await withSessionLock(async () => {
+    await send("/auth/logout", { method: "POST" });
+    endSession();
+  });
 }
 export async function api(path, options) {
   const attemptedToken = accessToken;
+  const generation = sessionGeneration;
   try {
     return await send(path, options);
   } catch (error) {
-    if (error.status !== 401) throw error;
+    if (error.status !== 401 || generation !== sessionGeneration) throw error;
     if (!accessToken || attemptedToken === accessToken) await refresh();
+    if (generation !== sessionGeneration) throw error;
     return send(path, options);
   }
 }

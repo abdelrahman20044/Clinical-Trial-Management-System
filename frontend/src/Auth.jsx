@@ -5,6 +5,7 @@ export const useAuth = () => useContext(Context);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
+  const [startupError, setStartupError] = useState("");
   useEffect(() => {
     let active = true;
     const cleanup = onSessionEnded(() => setUser(null));
@@ -12,7 +13,10 @@ export function AuthProvider({ children }) {
       .then((user) => {
         if (active) setUser(user);
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (active && error.status !== 401)
+          setStartupError("Could not restore your session. Sign in to retry.");
+      })
       .finally(() => {
         if (active) setReady(true);
       });
@@ -23,7 +27,9 @@ export function AuthProvider({ children }) {
   }, []);
   const signIn = async (body) => setUser(await login(body));
   return (
-    <Context.Provider value={{ user, ready, signIn, signOut: logout }}>
+    <Context.Provider
+      value={{ user, ready, signIn, signOut: logout, startupError }}
+    >
       {children}
     </Context.Provider>
   );
