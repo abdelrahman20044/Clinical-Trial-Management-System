@@ -1,0 +1,36 @@
+name: Verify CTMS
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MONGOMS_VERSION: "8.0.16"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: ${{ hashFiles('package-lock.json') && 'npm' || '' }}
+      - name: Install dependencies
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:api
+      - run: npm run test:web
+      - run: npm run build
+      - name: Compose health and repeatable seed
+        shell: bash
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export DEMO_PASSWORD="$(openssl rand -hex 18)"
+          docker compose up --build --wait
+          docker compose exec -T api npm run seed
+          docker compose exec -T api npm run seed
+          curl --fail http://localhost:8080/api/health
+      - if: always()
+        run: docker compose logs --tail=80 && docker compose down -v
