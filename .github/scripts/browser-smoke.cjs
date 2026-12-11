@@ -65,9 +65,7 @@ async function smoke() {
     await button("Research sites").click();
     await button("Link a research site").click();
     const site = "Alexandria Research Center";
-    await page
-      .getByLabel("Research site", { exact: true })
-      .selectOption({ label: site });
+    await page.locator('select[name="site"]').selectOption({ label: site });
     await fill("Enrollment target", "10");
     await button("Link site").click();
     await page
@@ -75,7 +73,7 @@ async function smoke() {
       .filter({ hasText: site })
       .getByRole("button", { name: "Edit" })
       .click();
-    await page.getByLabel("Site status for this study").selectOption("Active");
+    await page.locator('select[name="status"]').selectOption("Active");
     await button("Save study site").click();
     await page
       .getByRole("row")
@@ -107,12 +105,12 @@ async function smoke() {
 
     await button("Staff").click();
     await button("Assign staff").click();
-    const staff = page.getByLabel("Staff member", { exact: true });
+    const staff = page.locator('select[name="user"]');
     const coordinator = staff
       .locator("option")
       .filter({ hasText: "Sam Rivera" });
     await staff.selectOption(await coordinator.getAttribute("value"));
-    await page.getByLabel("Assignment scope").selectOption({ label: site });
+    await page.locator('select[name="site"]').selectOption({ label: site });
     await button("Assign").click();
     await page.getByRole("row").filter({ hasText: "Sam Rivera" }).waitFor();
 
@@ -129,10 +127,10 @@ async function smoke() {
     const code = page.getByLabel("Pseudonymous participant code");
     const registration = page.locator("form").filter({ has: code });
     await registration
-      .getByLabel("Study", { exact: true })
+      .locator('select[name="study"]')
       .selectOption({ label: "SMOKE-001" });
     await registration
-      .getByLabel("Research site", { exact: true })
+      .locator('select[name="site"]')
       .selectOption({ label: site });
     await code.fill("SMOKE-P-001");
     await button("Register").click();

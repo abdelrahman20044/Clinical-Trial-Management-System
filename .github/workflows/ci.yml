@@ -82,18 +82,8 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm audit --omit=dev
       - name: Audit all dependencies
-        id: audit_all
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm audit
-      - name: Prepare dependency audit updates
-        if: ${{ !cancelled() && steps.audit_all.outcome == 'failure' }}
-        run: npm audit fix --package-lock-only --ignore-scripts
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() && steps.audit_all.outcome == 'failure' }}
-        with:
-          name: audit-updated-npm-lockfile
-          path: package-lock.json
-          if-no-files-found: error
       - name: Stop Compose
         if: always()
         run: |
