@@ -5,8 +5,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const origin = "http://localhost:8080";
 const output = "verification-output";
 const password = process.env.DEMO_PASSWORD;
-const utcDay = (offset = 0) =>
-  new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const utcDay = (offset = 0, date = Date.now()) =>
+  new Date(date + offset * 86400000).toISOString().slice(0, 10);
 
 async function smoke() {
   assert.ok(password, "Set DEMO_PASSWORD to the seeded development password.");
@@ -94,8 +94,18 @@ async function smoke() {
       "Record the consent date before enrollment.",
     );
     await fill("Visit name", "Baseline");
-    await fill("Days after", "2");
+    const daysAfter = page.getByLabel("Days after", { exact: true });
+    await daysAfter.press("ControlOrMeta+a");
+    await daysAfter.press("2");
+    const saveProtocol = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith("/protocols") &&
+        response.request().method() === "POST",
+    );
     await button("Save").click();
+    const protocolResponse = await saveProtocol;
+    assert.ok(protocolResponse.ok(), "Protocol creation must succeed.");
+    assert.equal((await protocolResponse.json()).templates[0].after, 2);
     await page.locator("summary").filter({ hasText: "Version 1" }).click();
     await button("Publish").click();
     await page
@@ -146,17 +156,21 @@ async function smoke() {
       .filter({ has: consentDate })
       .getByRole("button", { name: "Record consent" })
       .click();
+    const enrollmentDay = Date.now();
     await button("Enroll participant").click();
     await badge("Enrolled").waitFor();
     const baseline = page.getByRole("row").filter({ hasText: "Baseline" });
-    await baseline
-      .getByText(utcDay() + " - " + utcDay(2), { exact: true })
-      .waitFor();
+    await baseline.waitFor();
     assert.equal(await baseline.count(), 1);
     await page.screenshot({
       path: output + "/02-enrollment-and-visits.png",
       fullPage: true,
     });
+    assert.equal(
+      (await baseline.getByRole("cell").allTextContents())[3],
+      utcDay(0, enrollmentDay) + " - " + utcDay(2, enrollmentDay),
+      "Baseline must display the enrollment day and the two-day window.",
+    );
     assert.deepEqual(errors, [], "The app emitted uncaught browser errors.");
     console.log(
       "Chromium verified study setup, enrollment, and generated visits.",
