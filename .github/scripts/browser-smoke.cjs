@@ -168,7 +168,7 @@ async function smoke() {
     });
     assert.equal(
       (await baseline.getByRole("cell").allTextContents())[3],
-      utcDay(0, enrollmentDay) + " - " + utcDay(2, enrollmentDay),
+      utcDay(0, enrollmentDay) + " – " + utcDay(2, enrollmentDay),
       "Baseline must display the enrollment day and the two-day window.",
     );
     assert.deepEqual(errors, [], "The app emitted uncaught browser errors.");
