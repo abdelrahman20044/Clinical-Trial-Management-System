@@ -9,8 +9,6 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    env:
-      MONGOMS_VERSION: "8.0.16"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -50,7 +48,11 @@ jobs:
         run: npm run format:check
       - name: API integration tests against a MongoDB replica set
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run test:api
+        env:
+          TEST_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+        run: |
+          docker compose up -d --wait --wait-timeout 90 mongo
+          npm run test:api
       - name: Frontend tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run test:web
