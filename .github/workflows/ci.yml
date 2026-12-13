@@ -91,34 +91,3 @@ jobs:
         run: |
           docker compose logs --tail=80
           docker compose down -v
-  dependency-review:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "24"
-          package-manager-cache: false
-      - name: Inspect compatible Jest resolutions in an isolated checkout
-        run: |
-          npm pkg set 'overrides.jest.glob=14.0.6' 'overrides.jest.test-exclude.minimatch=11.0.13'
-          npm update jest glob test-exclude --package-lock-only --ignore-scripts
-          git diff --stat
-          echo BEGIN_LOCK_DIFF
-          git diff -- package-lock.json | gzip | base64
-          echo END_LOCK_DIFF
-          git hash-object package-lock.json
-          npm ci
-          npm ls glob minimatch test-exclude jest
-          node <<'NODE'
-          const assert = require('node:assert/strict')
-          const Exclude = require('test-exclude')
-          const filter = new Exclude({cwd: process.cwd(), include: ['backend/src/**/*.js'], exclude: ['backend/src/seed.js']})
-          const files = filter.globSync()
-          assert(files.includes('backend/src/app.js'))
-          assert(!files.includes('backend/src/seed.js'))
-          filter.glob().then(asyncFiles => assert.deepEqual(asyncFiles.sort(), files.sort()))
-          NODE
-          npm audit

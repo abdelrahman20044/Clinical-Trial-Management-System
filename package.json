@@ -26,5 +26,13 @@
     "eslint-plugin-react-hooks": "^5",
     "eslint-plugin-react": "^7",
     "prettier": "^3"
+  },
+  "overrides": {
+    "jest": {
+      "glob": "14.0.6",
+      "test-exclude": {
+        "minimatch": "11.0.13"
+      }
+    }
   }
 }
