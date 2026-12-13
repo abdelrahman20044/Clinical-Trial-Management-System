@@ -103,9 +103,8 @@ jobs:
           package-manager-cache: false
       - name: Inspect compatible Jest resolutions in an isolated checkout
         run: |
-          npm update jest --package-lock-only --ignore-scripts
           npm pkg set 'overrides.jest.glob=14.0.6' 'overrides.jest.test-exclude.minimatch=11.0.13'
-          npm install --package-lock-only --ignore-scripts
+          npm update jest glob test-exclude --package-lock-only --ignore-scripts
           git diff --stat
           echo BEGIN_LOCK_DIFF
           git diff -- package-lock.json | gzip | base64
