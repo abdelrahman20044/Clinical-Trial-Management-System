@@ -103,10 +103,23 @@ jobs:
           package-manager-cache: false
       - name: Inspect compatible Jest resolutions in an isolated checkout
         run: |
-          for p in jest jest-config babel-plugin-istanbul test-exclude glob minimatch; do
-            npm view "$p" version dependencies.glob dependencies.test-exclude dependencies.minimatch engines
-          done
           npm update jest --package-lock-only --ignore-scripts
-          npm ls --package-lock-only glob minimatch test-exclude jest
+          npm pkg set 'overrides.jest.glob=14.0.6' 'overrides.jest.test-exclude.minimatch=11.0.13'
+          npm install --package-lock-only --ignore-scripts
           git diff --stat
-          npm audit --package-lock-only
+          echo BEGIN_LOCK_DIFF
+          git diff -- package-lock.json | gzip | base64
+          echo END_LOCK_DIFF
+          git hash-object package-lock.json
+          npm ci
+          npm ls glob minimatch test-exclude jest
+          node <<'NODE'
+          const assert = require('node:assert/strict')
+          const Exclude = require('test-exclude')
+          const filter = new Exclude({cwd: process.cwd(), include: ['backend/src/**/*.js'], exclude: ['backend/src/seed.js']})
+          const files = filter.globSync()
+          assert(files.includes('backend/src/app.js'))
+          assert(!files.includes('backend/src/seed.js'))
+          filter.glob().then(asyncFiles => assert.deepEqual(asyncFiles.sort(), files.sort()))
+          NODE
+          npm audit
