@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   Link,
   NavLink,
@@ -11,11 +11,12 @@ import {
 } from "react-router-dom";
 import { useAuth } from "./Auth";
 import { Field, Form, Notice } from "./components/ui";
-import Dashboard from "./pages/Dashboard";
 import { Studies, StudyDetails } from "./pages/Studies";
 import { Sites, SiteDetails, Users, AuditLog } from "./pages/Admin";
 import { Participants, ParticipantDetails } from "./pages/Participants";
 import { Visits, Deviations } from "./pages/Operations";
+
+const Dashboard = lazy(() => import("./pages/Dashboard"));
 
 const navigation = [
   ["/", "Overview"],
@@ -196,7 +197,14 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Shell />}>
-        <Route index element={<Dashboard />} />
+        <Route
+          index
+          element={
+            <Suspense fallback={<Notice>Loading overview.</Notice>}>
+              <Dashboard />
+            </Suspense>
+          }
+        />
         <Route path="studies" element={<Studies />} />
         <Route path="studies/:id" element={<StudyDetails />} />
         <Route path="sites" element={<Sites />} />

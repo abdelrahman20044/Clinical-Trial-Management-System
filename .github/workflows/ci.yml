@@ -91,3 +91,22 @@ jobs:
         run: |
           docker compose logs --tail=80
           docker compose down -v
+  dependency-review:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Inspect compatible Jest resolutions in an isolated checkout
+        run: |
+          for p in jest jest-config babel-plugin-istanbul test-exclude glob minimatch; do
+            npm view "$p" version dependencies.glob dependencies.test-exclude dependencies.minimatch engines
+          done
+          npm update jest --package-lock-only --ignore-scripts
+          npm ls --package-lock-only glob minimatch test-exclude jest
+          git diff --stat
+          npm audit --package-lock-only
