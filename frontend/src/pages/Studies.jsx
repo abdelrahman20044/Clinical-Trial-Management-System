@@ -560,6 +560,7 @@ export function StudyDetails() {
         ].map((label) => (
           <button
             key={label}
+            aria-pressed={tab === label}
             className={tab === label ? "selected" : ""}
             onClick={() => setTab(label)}
           >
@@ -568,7 +569,7 @@ export function StudyDetails() {
         ))}
       </div>
       {tab === "Overview" && (
-        <>
+        <div className="study-overview">
           <Panel title="Study details">
             <dl className="detail-list">
               <div>
@@ -661,7 +662,7 @@ export function StudyDetails() {
             )}
             <Link to={"/participants?study=" + id}>View participants</Link>
           </Panel>
-        </>
+        </div>
       )}
       {tab === "Protocols" && (
         <Protocols

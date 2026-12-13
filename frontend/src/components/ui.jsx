@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, query } from "../api";
 
 export function useResource(path, version = 0) {
@@ -118,11 +118,14 @@ export function Field({
     </label>
   );
 }
-export function Header({ title, subtitle, children }) {
+export function Header({ status, title, subtitle, children }) {
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
+        <div className="title-line">
+          <h1>{title}</h1>
+          {status}
+        </div>
         {subtitle && <p>{subtitle}</p>}
       </div>
       <div className="actions">{children}</div>
@@ -140,6 +143,8 @@ export function Panel({ title, children }) {
 export function Table({
   columns,
   rows,
+  expandedId,
+  editor,
   empty = "No records match these filters.",
 }) {
   if (!rows?.length) return <Notice>{empty}</Notice>;
@@ -157,11 +162,20 @@ export function Table({
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={row._id || index}>
-              {columns.map(([title, render]) => (
-                <td key={title}>{render(row)}</td>
-              ))}
-            </tr>
+            <Fragment key={row._id || index}>
+              <tr className={row.overdue ? "late" : undefined}>
+                {columns.map(([title, render]) => (
+                  <td key={title} data-label={title}>
+                    {render(row)}
+                  </td>
+                ))}
+              </tr>
+              {editor && expandedId === row._id && (
+                <tr className="editor">
+                  <td colSpan={columns.length}>{editor}</td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -240,6 +254,8 @@ export function List({
   sort = false,
   revision = 0,
   empty,
+  expandedId,
+  editor,
 }) {
   const [controls, setControls] = useState({
     q: "",
@@ -317,7 +333,13 @@ export function List({
       {result.error && <Notice error={result.error} />}
       {result.data && (
         <>
-          <Table columns={columns} rows={result.data.items} empty={empty} />
+          <Table
+            expandedId={expandedId}
+            editor={editor}
+            columns={columns}
+            rows={result.data.items}
+            empty={empty}
+          />
           {result.data.total > result.data.limit && (
             <div className="pagination">
               <span>

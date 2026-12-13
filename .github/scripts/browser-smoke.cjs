@@ -35,10 +35,36 @@ async function smoke() {
       await heading("Operational overview").waitFor();
     };
 
+    const desktop = { width: 1440, height: 1000 };
+    const mobile = { width: 390, height: 844 };
+    async function capture(name) {
+      await page
+        .locator(".notice")
+        .filter({ hasText: /Loading/ })
+        .first()
+        .waitFor({ state: "hidden" });
+      assert.equal(
+        await page.locator('[role="alert"]').count(),
+        0,
+        name + " has an error",
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        name + " overflows the viewport",
+      );
+      await page.screenshot({
+        path: output + "/" + name + ".png",
+        fullPage: true,
+      });
+    }
     const health = await page.request.get(origin + "/api/health");
     assert.equal(health.status(), 200);
     assert.deepEqual(await health.json(), { status: "ready" });
     await page.goto(origin);
+    await heading("Clinical Trial Management").waitFor();
+    await capture("00-login");
     await signIn("admin");
     await page.getByText("24 / 600", { exact: true }).waitFor();
     await page.locator(".recharts-surface").first().waitFor();
@@ -47,6 +73,35 @@ async function smoke() {
       fullPage: true,
     });
 
+    await link("Studies").click();
+    await page.locator('a[href^="/studies/"]').first().waitFor();
+    await capture("03-studies");
+    await page.locator('a[href^="/studies/"]').first().click();
+    await heading("Study progress").waitFor();
+    await capture("04-study");
+    await button("Protocols").click();
+    await page.locator("summary").first().click();
+    await capture("05-protocol");
+    await link("Research sites").click();
+    await page.locator('a[href^="/sites/"]').first().waitFor();
+    await capture("06-sites");
+    await page.locator('a[href^="/sites/"]').first().click();
+    await heading("Study assignments").waitFor();
+    await capture("07-site");
+    await link("Audit trail").click();
+    await page.locator("td summary").first().click();
+    await capture("08-audit");
+    await page.setViewportSize(mobile);
+    await button("Menu").click();
+    await link("Users").waitFor();
+    await capture("09-admin-menu");
+    await link("Users").click();
+    await heading("Users").waitFor();
+    await page.locator("tbody tr").first().waitFor();
+    assert.equal(await button("Menu").getAttribute("aria-expanded"), "false");
+    await capture("10-mobile-users");
+    await page.setViewportSize(desktop);
+    await capture("11-users");
     await link("Studies").click();
     await button("New study").click();
     await fill("Study code", "SMOKE-001");
@@ -59,6 +114,7 @@ async function smoke() {
       "Description",
       "Synthetic study created by the browser smoke test.",
     );
+    await capture("12-study-form");
     await button("Save").click();
     await heading("SMOKE-001").waitFor();
 
@@ -133,6 +189,32 @@ async function smoke() {
     await signIn("crc");
 
     await link("Participants").click();
+    await page.getByRole("link", { name: "P-003", exact: true }).waitFor();
+    await capture("13-participants");
+    await page.getByRole("link", { name: "P-003", exact: true }).click();
+    await heading("P-003").waitFor();
+    await button("Update visit").first().waitFor();
+    await capture("14-participant");
+    await button("Update visit").first().click();
+    await page.locator('select[name="action"]').selectOption("reschedule");
+    await fill("Reason", "Participant availability");
+    await capture("15-inline-editor");
+    await page.setViewportSize(mobile);
+    await capture("16-mobile-editor");
+    await button("Close").click();
+    await button("Menu").click();
+    assert.equal(await link("Users").count(), 0);
+    assert.equal(await link("Audit trail").count(), 0);
+    await link("Visits").click();
+    await heading("Visits").waitFor();
+    await page.locator(".agenda time").first().waitFor();
+    await capture("17-mobile-visits");
+    await page.setViewportSize(desktop);
+    await capture("18-visits");
+    await link("Deviations").click();
+    await button("Report deviation").click();
+    await capture("19-deviations");
+    await link("Participants").click();
     await button("Register participant").click();
     const code = page.getByLabel("Pseudonymous participant code");
     const registration = page.locator("form").filter({ has: code });
@@ -171,6 +253,25 @@ async function smoke() {
       utcDay(0, enrollmentDay) + " – " + utcDay(2, enrollmentDay),
       "Baseline must display the enrollment day and the two-day window.",
     );
+    await baseline.getByRole("button", { name: "Update visit" }).click();
+    await page.locator('select[name="action"]').selectOption("reschedule");
+    await fill("New date (UTC)", utcDay(1, enrollmentDay));
+    await fill("Reason", "Synthetic schedule adjustment");
+    await button("Apply visit action").click();
+    await baseline
+      .locator('time[datetime="' + utcDay(1, enrollmentDay) + '"]')
+      .waitFor();
+    assert.equal(
+      (await baseline.getByRole("cell").allTextContents())[3],
+      utcDay(0, enrollmentDay) + " \u2013 " + utcDay(2, enrollmentDay),
+    );
+    await page.setViewportSize({ width: 820, height: 1100 });
+    await button("Menu").click();
+    await link("Overview").click();
+    await page.locator(".recharts-surface").first().waitFor();
+    await capture("20-tablet-overview");
+    await page.setViewportSize(mobile);
+    await capture("21-mobile-overview");
     assert.deepEqual(errors, [], "The app emitted uncaught browser errors.");
     console.log(
       "Chromium verified study setup, enrollment, and generated visits.",

@@ -298,25 +298,27 @@ export function AuditLog() {
         subtitle="Review recorded changes to clinical operations and access."
       />
       <Panel>
-        <ScopeFields {...{ study, setStudy, site, setSite }} />
-        <Field
-          label="Entity type"
-          optional
-          options={[
-            ["", "All entity types"],
-            "Study",
-            "Site",
-            "StudySite",
-            "Protocol",
-            "Assignment",
-            "Participant",
-            "Visit",
-            "Deviation",
-            "User",
-          ]}
-          value={entityType}
-          onChange={(event) => setEntityType(event.target.value)}
-        />
+        <div className="audit-filters">
+          <ScopeFields {...{ study, setStudy, site, setSite }} />
+          <Field
+            label="Entity type"
+            optional
+            options={[
+              ["", "All entity types"],
+              "Study",
+              "Site",
+              "StudySite",
+              "Protocol",
+              "Assignment",
+              "Participant",
+              "Visit",
+              "Deviation",
+              "User",
+            ]}
+            value={entityType}
+            onChange={(event) => setEntityType(event.target.value)}
+          />
+        </div>
         <List
           key={[study, site, entityType].join("|")}
           path="/audit"

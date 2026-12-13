@@ -136,175 +136,171 @@ export function ParticipantDetails() {
       <Link className="breadcrumb" to="/participants">
         Participants
       </Link>
-      <Header title={person.code} subtitle="Participant record">
-        <Badge value={person.status} />
-      </Header>
-      <div className="dashboard-grid">
-        <Panel title="Participant details">
-          <dl className="detail-list">
-            <div>
-              <dt>Study</dt>
-              <dd>
-                <Link to={"/studies/" + person.study}>Study details</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Research site</dt>
-              <dd>
-                <Link to={"/sites/" + person.site}>Site details</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Protocol version</dt>
-              <dd>{protocol?.version || "—"}</dd>
-            </div>
-            <div>
-              <dt>Consent</dt>
-              <dd>{date(person.consentDate)}</dd>
-            </div>
-            <div>
-              <dt>Enrolled</dt>
-              <dd>{date(person.enrolledAt)}</dd>
-            </div>
-          </dl>
-          {protocol && (
-            <details className="record-details">
-              <summary>Screening and consent requirements</summary>
-              <dl className="detail-list">
-                <div>
-                  <dt>Eligibility</dt>
-                  <dd>{protocol.eligibility}</dd>
-                </div>
-                <div>
-                  <dt>Consent</dt>
-                  <dd>{protocol.consent}</dd>
-                </div>
-              </dl>
-            </details>
-          )}
-          {participantOperators.includes(user.role) &&
-            (screening || person.status === "Enrolled") && (
-              <>
-                <div className="actions">
-                  {person.status === "Screening" && (
-                    <Action
-                      run={() => run("confirm-eligibility")}
-                      confirm="Confirm operational eligibility under this protocol?"
-                      onDone={done}
-                    >
-                      Confirm eligibility
-                    </Action>
-                  )}
-                  {screening && (
-                    <>
-                      <button onClick={() => setAction("consent")}>
-                        {person.consentDate
-                          ? "Update consent"
-                          : "Record consent"}
-                      </button>
-                      <Action
-                        run={() => run("refresh-screening")}
-                        confirm="Use the latest effective protocol and reset eligibility and consent?"
-                        onDone={done}
-                      >
-                        Refresh screening protocol
-                      </Action>
-                      <button onClick={() => setAction("screen-fail")}>
-                        Record screen failure
-                      </button>
-                    </>
-                  )}
-                  {person.status === "Eligible" && person.consentDate && (
-                    <Action
-                      confirm="Enroll this participant and generate their protocol visits?"
-                      run={() => run("enroll")}
-                      onDone={done}
-                    >
-                      Enroll participant
-                    </Action>
-                  )}
-                  {person.status === "Enrolled" && (
-                    <Action
-                      confirm="Mark this participant's follow-up complete?"
-                      run={() => run("complete")}
-                      onDone={done}
-                    >
-                      Complete follow-up
-                    </Action>
-                  )}
-                  <button onClick={() => setAction("withdraw")}>
-                    Withdraw
+      <Header title={person.code} status={<Badge value={person.status} />}>
+        {" "}
+        {participantOperators.includes(user.role) &&
+          (screening || person.status === "Enrolled") && (
+            <>
+              {person.status === "Screening" && (
+                <Action
+                  run={() => run("confirm-eligibility")}
+                  confirm="Confirm operational eligibility under this protocol?"
+                  onDone={done}
+                >
+                  Confirm eligibility
+                </Action>
+              )}
+              {screening && (
+                <>
+                  <button onClick={() => setAction("consent")}>
+                    {person.consentDate ? "Update consent" : "Record consent"}
                   </button>
-                </div>
-                {action && (
-                  <Form
-                    key={action}
-                    button={labels[action]}
-                    submit={(body) => run(action, body)}
+                  <Action
+                    run={() => run("refresh-screening")}
+                    confirm="Use the latest effective protocol and reset eligibility and consent?"
                     onDone={done}
-                    confirm={
-                      action === "withdraw"
-                        ? "Withdraw and cancel remaining scheduled visits?"
-                        : undefined
-                    }
                   >
-                    {action === "consent" ? (
-                      <Field
-                        label="Confirmed consent date (UTC)"
-                        name="date"
-                        type="date"
-                        min={
-                          protocol ? date(protocol.effectiveDate) : undefined
-                        }
-                        max={today()}
-                        defaultValue={
-                          person.consentDate
-                            ? date(person.consentDate)
-                            : today()
-                        }
-                      />
-                    ) : (
-                      <Field
-                        label="Reason"
-                        name="reason"
-                        type="textarea"
-                        maxLength="1000"
-                      />
-                    )}
-                    <button type="button" onClick={() => setAction("")}>
-                      Cancel
-                    </button>
-                  </Form>
-                )}
-              </>
+                    Refresh screening protocol
+                  </Action>
+                  <button onClick={() => setAction("screen-fail")}>
+                    Record screen failure
+                  </button>
+                </>
+              )}
+              {person.status === "Eligible" && person.consentDate && (
+                <Action
+                  confirm="Enroll this participant and generate their protocol visits?"
+                  run={() => run("enroll")}
+                  onDone={done}
+                >
+                  Enroll participant
+                </Action>
+              )}
+              {person.status === "Enrolled" && (
+                <Action
+                  confirm="Mark this participant's follow-up complete?"
+                  run={() => run("complete")}
+                  onDone={done}
+                >
+                  Complete follow-up
+                </Action>
+              )}
+              <button className="danger" onClick={() => setAction("withdraw")}>
+                Withdraw
+              </button>
+            </>
+          )}
+      </Header>
+      <div className="record">
+        <aside>
+          <Panel title="Participant record">
+            <dl className="detail-list">
+              <div>
+                <dt>Study</dt>
+                <dd>
+                  <Link to={"/studies/" + person.study}>Study details</Link>
+                </dd>
+              </div>
+              <div>
+                <dt>Research site</dt>
+                <dd>
+                  <Link to={"/sites/" + person.site}>Site details</Link>
+                </dd>
+              </div>
+              <div>
+                <dt>Protocol version</dt>
+                <dd>{protocol?.version || "—"}</dd>
+              </div>
+              <div>
+                <dt>Consent</dt>
+                <dd>{date(person.consentDate)}</dd>
+              </div>
+              <div>
+                <dt>Enrolled</dt>
+                <dd>{date(person.enrolledAt)}</dd>
+              </div>
+            </dl>
+            {protocol && (
+              <details className="record-details">
+                <summary>Screening and consent requirements</summary>
+                <dl className="detail-list">
+                  <div>
+                    <dt>Eligibility</dt>
+                    <dd>{protocol.eligibility}</dd>
+                  </div>
+                  <div>
+                    <dt>Consent</dt>
+                    <dd>{protocol.consent}</dd>
+                  </div>
+                </dl>
+              </details>
             )}
-        </Panel>
-        <Panel title="Status history">
-          <ol className="timeline">
-            {history.map((event) => (
-              <li key={event._id}>
-                <strong>
-                  {event.changes.status.from &&
-                    event.changes.status.from + " → "}
-                  {event.changes.status.to}
-                </strong>
-                <small>
-                  {new Date(event.createdAt)
-                    .toISOString()
-                    .slice(0, 16)
-                    .replace("T", " ")}{" "}
-                  UTC · {event.actor?.name || "Former staff"}
-                </small>
-                {event.changes.reason && <p>{event.changes.reason}</p>}
-              </li>
-            ))}
-          </ol>
-          {!history.length && <Notice>No status changes recorded.</Notice>}
+            {participantOperators.includes(user.role) &&
+              (screening || person.status === "Enrolled") &&
+              action && (
+                <Form
+                  key={action}
+                  button={labels[action]}
+                  submit={(body) => run(action, body)}
+                  onDone={done}
+                  confirm={
+                    action === "withdraw"
+                      ? "Withdraw and cancel remaining scheduled visits?"
+                      : undefined
+                  }
+                >
+                  {action === "consent" ? (
+                    <Field
+                      label="Confirmed consent date (UTC)"
+                      name="date"
+                      type="date"
+                      min={protocol ? date(protocol.effectiveDate) : undefined}
+                      max={today()}
+                      defaultValue={
+                        person.consentDate ? date(person.consentDate) : today()
+                      }
+                    />
+                  ) : (
+                    <Field
+                      label="Reason"
+                      name="reason"
+                      type="textarea"
+                      maxLength="1000"
+                    />
+                  )}
+                  <button type="button" onClick={() => setAction("")}>
+                    Cancel
+                  </button>
+                </Form>
+              )}
+          </Panel>
+          <Panel title="Status history">
+            <ol className="timeline">
+              {history.map((event) => (
+                <li key={event._id}>
+                  <strong>
+                    {event.changes.status.from &&
+                      event.changes.status.from + " → "}
+                    {event.changes.status.to}
+                  </strong>
+                  <small>
+                    {new Date(event.createdAt)
+                      .toISOString()
+                      .slice(0, 16)
+                      .replace("T", " ")}{" "}
+                    UTC · {event.actor?.name || "Former staff"}
+                  </small>
+                  {event.changes.reason && <p>{event.changes.reason}</p>}
+                </li>
+              ))}
+            </ol>
+            {!history.length && <Notice>No status changes recorded.</Notice>}
+          </Panel>
+        </aside>
+        <Panel title="Protocol visits">
+          <VisitList path={base + "/visits"} revision={revision} />
         </Panel>
       </div>
-      <Panel title="Protocol visits">
-        <VisitList path={base + "/visits"} revision={revision} />
-      </Panel>
     </>
   );
 }

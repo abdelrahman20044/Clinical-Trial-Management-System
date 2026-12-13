@@ -38,65 +38,71 @@ export function VisitList({ path = "/visits", filter, revision = 0 }) {
     setRevision((value) => value + 1);
   };
   return (
-    <>
-      {selected && (
-        <div className="action-form">
-          <h3>
-            {selected.name} · {selected.participant?.code}
-          </h3>
-          <Form
-            button="Apply visit action"
-            onDone={done}
-            submit={(body) =>
-              api("/visits/" + selected._id + "/actions", {
-                method: "POST",
-                body,
-              })
-            }
-          >
-            <div className="fields">
-              <Field
-                label="Action"
-                name="action"
-                options={pick([
-                  ["complete", "Complete visit"],
-                  ["reschedule", "Reschedule visit"],
-                  ...(selected.overdue &&
-                  date(selected.scheduledDate) <= today()
-                    ? [["miss", "Mark missed"]]
-                    : []),
-                  ["cancel", "Cancel visit"],
-                ])}
-                value={action}
-                onChange={(event) => setAction(event.target.value)}
-              />
-              {["complete", "reschedule"].includes(action) && (
-                <Field
-                  key={action}
-                  label={
-                    action === "complete"
-                      ? "Completion date (UTC)"
-                      : "New date (UTC)"
-                  }
-                  name="date"
-                  type="date"
-                  defaultValue={today()}
-                />
-              )}
-              {["reschedule", "miss", "cancel"].includes(action) && (
-                <Field label="Reason" name="reason" maxLength="1000" />
-              )}
-            </div>
-            {action === "reschedule" && (
-              <small>The protocol window is preserved.</small>
-            )}
-            <button type="button" onClick={() => setSelected(null)}>
-              Close
-            </button>
-          </Form>
-        </div>
-      )}
+    <div className="agenda">
       <List
+        expandedId={selected?._id}
+        editor={
+          selected && (
+            <div className="action-form">
+              <h3>
+                {selected.name} · {selected.participant?.code}
+              </h3>
+              <Form
+                key={selected._id}
+                button="Apply visit action"
+                onDone={done}
+                submit={(body) =>
+                  api("/visits/" + selected._id + "/actions", {
+                    method: "POST",
+                    body,
+                  })
+                }
+              >
+                <div className="fields">
+                  <Field
+                    label="Action"
+                    name="action"
+                    options={pick([
+                      ["complete", "Complete visit"],
+                      ["reschedule", "Reschedule visit"],
+                      ...(selected.overdue &&
+                      date(selected.scheduledDate) <= today()
+                        ? [["miss", "Mark missed"]]
+                        : []),
+                      ["cancel", "Cancel visit"],
+                    ])}
+                    value={action}
+                    onChange={(event) => setAction(event.target.value)}
+                  />
+                  {["complete", "reschedule"].includes(action) && (
+                    <Field
+                      key={action}
+                      label={
+                        action === "complete"
+                          ? "Completion date (UTC)"
+                          : "New date (UTC)"
+                      }
+                      name="date"
+                      type="date"
+                      defaultValue={today()}
+                    />
+                  )}
+                  {["reschedule", "miss", "cancel"].includes(action) && (
+                    <Field label="Reason" name="reason" maxLength="1000" />
+                  )}
+                </div>
+                {action === "reschedule" && (
+                  <small>
+                    Rescheduling does not change the protocol window.
+                  </small>
+                )}
+                <button type="button" onClick={() => setSelected(null)}>
+                  Close
+                </button>
+              </Form>
+            </div>
+          )
+        }
         path={path}
         filter={filter}
         statuses={visitStates}
@@ -112,7 +118,21 @@ export function VisitList({ path = "/visits", filter, revision = 0 }) {
               </Link>
             ),
           ],
-          ["Scheduled", (row) => date(row.scheduledDate)],
+          [
+            "Scheduled",
+            (row) => (
+              <time dateTime={date(row.scheduledDate)}>
+                <span>
+                  {new Date(row.scheduledDate).toLocaleDateString("en", {
+                    month: "short",
+                    timeZone: "UTC",
+                  })}
+                </span>
+                {date(row.scheduledDate).slice(8)}
+                <small>{date(row.scheduledDate).slice(0, 4)}</small>
+              </time>
+            ),
+          ],
           [
             "Protocol window",
             (row) => date(row.windowStart) + " – " + date(row.windowEnd),
@@ -130,11 +150,13 @@ export function VisitList({ path = "/visits", filter, revision = 0 }) {
                     row.status === "Scheduled" && (
                       <button
                         onClick={() => {
-                          setSelected(row);
+                          setSelected(selected?._id === row._id ? null : row);
                           setAction("");
                         }}
                       >
-                        Update visit
+                        {selected?._id === row._id
+                          ? "Close editor"
+                          : "Update visit"}
                       </button>
                     ),
                 ],
@@ -142,7 +164,7 @@ export function VisitList({ path = "/visits", filter, revision = 0 }) {
             : []),
         ]}
       />
-    </>
+    </div>
   );
 }
 export function Visits() {

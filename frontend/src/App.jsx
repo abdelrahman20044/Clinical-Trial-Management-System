@@ -27,6 +27,24 @@ const navigation = [
   ["/audit", "Audit trail", ["Admin", "CTM", "CRA"]],
   ["/users", "Users", ["Admin"]],
 ];
+function Brand() {
+  return (
+    <span className="brand">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36">
+        {Array.from({ length: 16 }, (_, n) => (
+          <path
+            key={n}
+            transform={"rotate(" + n * 22.5 + " 18 18)"}
+            stroke="#bbeecc"
+            strokeWidth="2.5"
+            d={n % 4 ? "M18 1v9" : "M18 1v14"}
+          />
+        ))}
+      </svg>
+      Meridian
+    </span>
+  );
+}
 function Login() {
   const { user, signIn, startupError } = useAuth();
   const navigate = useNavigate();
@@ -34,10 +52,11 @@ function Login() {
   if (user) return <Navigate to={location.state?.from || "/"} replace />;
   return (
     <main className="login-shell">
+      <div className="login-identity">
+        <Brand />
+        <span>Synthetic data workspace</span>
+      </div>
       <div className="login-panel">
-        <div className="brand-symbol" aria-hidden="true">
-          +
-        </div>
         <h1>Clinical Trial Management</h1>
         <p>Sign in to your study operations workspace.</p>
         {startupError && <Notice error={startupError} />}
@@ -80,16 +99,32 @@ function Shell() {
     );
   return (
     <div className="app-shell">
-      <aside className={"sidebar" + (open ? " open" : "")}>
-        <Link className="brand" to="/" onClick={() => setOpen(false)}>
-          <span className="brand-symbol" aria-hidden="true">
-            +
-          </span>
-          <span>
-            Trial Operations<small>Clinical Trial Management</small>
-          </span>
+      <header
+        className="masthead"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            setOpen(false);
+            document.getElementById("menu").focus();
+          }
+        }}
+      >
+        <Link to="/" onClick={() => setOpen(false)}>
+          <Brand />
         </Link>
-        <nav aria-label="Main navigation">
+        <button
+          id="menu"
+          className="menu-toggle"
+          aria-controls="navigation"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Close menu" : "Menu"}
+        </button>
+        <nav
+          className={open ? "open" : ""}
+          id="navigation"
+          aria-label="Main navigation"
+        >
           {navigation
             .filter(([, , roles]) => !roles || roles.includes(user.role))
             .map(([to, title]) => (
@@ -103,37 +138,42 @@ function Shell() {
               </NavLink>
             ))}
         </nav>
-        <div className="workspace-label">Synthetic data workspace</div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
+        <div className="account">
+          <span className="avatar" aria-hidden="true">
+            {user.name
+              .split(" ")
+              .slice(0, 2)
+              .map((part) => part[0])
+              .join("")}
+          </span>
+          <span>
+            <strong>{user.name}</strong>
+            <small>{user.role}</small>
+          </span>
           <button
-            className="menu-toggle"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={() => signOut().catch((error) => setError(error.message))}
           >
-            Menu
-          </button>
-          <span className="workspace-title">Clinical operations</span>
-          <div className="account">
-            <span>
-              <strong>{user.name}</strong>
-              <small>{user.role}</small>
-            </span>
-            <button
-              onClick={() =>
-                signOut().catch((error) => setError(error.message))
-              }
+            <svg
+              aria-hidden="true"
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
             >
-              Sign out
-            </button>
-          </div>
-        </header>
-        <main className="content">
-          {error && <Notice error={error} />}
-          <Outlet />
-        </main>
-      </div>
+              <path d="M11 4H4v16h7M9 12h12m-5-5 5 5-5 5" />
+            </svg>
+          </button>
+        </div>
+      </header>
+      <main className="content">
+        {error && <Notice error={error} />}
+        <Outlet />
+      </main>
+      <footer>Synthetic data workspace</footer>
     </div>
   );
 }
