@@ -137,7 +137,6 @@ export function ParticipantDetails() {
         Participants
       </Link>
       <Header title={person.code} status={<Badge value={person.status} />}>
-        {" "}
         {participantOperators.includes(user.role) &&
           (screening || person.status === "Enrolled") && (
             <>
@@ -191,6 +190,46 @@ export function ParticipantDetails() {
             </>
           )}
       </Header>
+      {participantOperators.includes(user.role) &&
+        (screening || person.status === "Enrolled") &&
+        action && (
+          <Panel title={labels[action]}>
+            <Form
+              key={action}
+              button={labels[action]}
+              submit={(body) => run(action, body)}
+              onDone={done}
+              confirm={
+                action === "withdraw"
+                  ? "Withdraw and cancel remaining scheduled visits?"
+                  : undefined
+              }
+            >
+              {action === "consent" ? (
+                <Field
+                  label="Confirmed consent date (UTC)"
+                  name="date"
+                  type="date"
+                  min={protocol ? date(protocol.effectiveDate) : undefined}
+                  max={today()}
+                  defaultValue={
+                    person.consentDate ? date(person.consentDate) : today()
+                  }
+                />
+              ) : (
+                <Field
+                  label="Reason"
+                  name="reason"
+                  type="textarea"
+                  maxLength="1000"
+                />
+              )}
+              <button type="button" onClick={() => setAction("")}>
+                Cancel
+              </button>
+            </Form>
+          </Panel>
+        )}
       <div className="record">
         <aside>
           <Panel title="Participant record">
@@ -235,44 +274,6 @@ export function ParticipantDetails() {
                 </dl>
               </details>
             )}
-            {participantOperators.includes(user.role) &&
-              (screening || person.status === "Enrolled") &&
-              action && (
-                <Form
-                  key={action}
-                  button={labels[action]}
-                  submit={(body) => run(action, body)}
-                  onDone={done}
-                  confirm={
-                    action === "withdraw"
-                      ? "Withdraw and cancel remaining scheduled visits?"
-                      : undefined
-                  }
-                >
-                  {action === "consent" ? (
-                    <Field
-                      label="Confirmed consent date (UTC)"
-                      name="date"
-                      type="date"
-                      min={protocol ? date(protocol.effectiveDate) : undefined}
-                      max={today()}
-                      defaultValue={
-                        person.consentDate ? date(person.consentDate) : today()
-                      }
-                    />
-                  ) : (
-                    <Field
-                      label="Reason"
-                      name="reason"
-                      type="textarea"
-                      maxLength="1000"
-                    />
-                  )}
-                  <button type="button" onClick={() => setAction("")}>
-                    Cancel
-                  </button>
-                </Form>
-              )}
           </Panel>
           <Panel title="Status history">
             <ol className="timeline">

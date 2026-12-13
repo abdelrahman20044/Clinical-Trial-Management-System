@@ -103,9 +103,9 @@ export function SiteDetails() {
       </Link>
       <Header
         title={site.name}
+        status={<Badge value={site.status} />}
         subtitle={site.code + " · " + site.city + ", " + site.country}
       >
-        <Badge value={site.status} />
         {user.role === "Admin" && (
           <button onClick={() => setEditing(!editing)}>
             {editing ? "Close form" : "Edit site"}
@@ -123,32 +123,35 @@ export function SiteDetails() {
           />
         </Panel>
       )}
-      <Panel title="Operations summary">
-        {metrics.data ? (
-          <dl className="detail-list">
-            <div>
-              <dt>Enrollment across assigned studies</dt>
-              <dd>
-                {number(metrics.data.enrolled)} / {number(metrics.data.target)}
-              </dd>
-            </div>
-            <div>
-              <dt>Upcoming visits</dt>
-              <dd>{metrics.data.visits.upcoming}</dd>
-            </div>
-            <div>
-              <dt>Overdue visits</dt>
-              <dd>{metrics.data.visits.overdue}</dd>
-            </div>
-            <div>
-              <dt>Open deviations</dt>
-              <dd>{metrics.data.openDeviations}</dd>
-            </div>
-          </dl>
-        ) : (
-          <Notice error={metrics.error}>Loading metrics…</Notice>
-        )}
-      </Panel>
+      <div className="site-summary">
+        <Panel title="Operations summary">
+          {metrics.data ? (
+            <dl className="detail-list">
+              <div>
+                <dt>Enrollment across assigned studies</dt>
+                <dd>
+                  {number(metrics.data.enrolled)} /{" "}
+                  {number(metrics.data.target)}
+                </dd>
+              </div>
+              <div>
+                <dt>Upcoming visits</dt>
+                <dd>{metrics.data.visits.upcoming}</dd>
+              </div>
+              <div>
+                <dt>Overdue visits</dt>
+                <dd>{metrics.data.visits.overdue}</dd>
+              </div>
+              <div>
+                <dt>Open deviations</dt>
+                <dd>{metrics.data.openDeviations}</dd>
+              </div>
+            </dl>
+          ) : (
+            <Notice error={metrics.error}>Loading metrics…</Notice>
+          )}
+        </Panel>
+      </div>
       <Panel title="Study assignments">
         {links.data ? (
           <Table

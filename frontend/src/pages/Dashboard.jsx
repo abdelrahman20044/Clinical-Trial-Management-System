@@ -125,7 +125,7 @@ function Enrollment({ data }) {
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          {trend.length <= 8 && (
+          {trend.length > 1 && trend.length <= 8 && (
             <div className="monthly">
               <span>New</span>
               {trend.map((row) => (
@@ -251,7 +251,10 @@ export default function Dashboard() {
           <Enrollment data={data} />
           <Summary data={data} />
           <Panel title="Enrollment by research site">
-            <small>{number(data.activeSites)} active research sites</small>
+            <small>
+              {number(data.activeSites)} active research{" "}
+              {data.activeSites === 1 ? "site" : "sites"}
+            </small>
             <Table
               rows={data.sites}
               columns={[

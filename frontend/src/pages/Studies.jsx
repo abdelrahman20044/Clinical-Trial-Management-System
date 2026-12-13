@@ -548,9 +548,11 @@ export function StudyDetails() {
       <Link className="breadcrumb" to="/studies">
         Studies
       </Link>
-      <Header title={study.code} subtitle={study.title}>
-        <Badge value={study.status} />
-      </Header>
+      <Header
+        title={study.code}
+        subtitle={study.title}
+        status={<Badge value={study.status} />}
+      />
       <div className="tabs" aria-label="Study sections">
         {[
           "Overview",

@@ -274,11 +274,25 @@ footer {
 .study-overview > .panel:last-child,
 .record aside,
 .dashboard > .panel:nth-child(2),
-.panel:has(> .detail-list:only-child) {
+.site-summary .panel {
   background: var(--sage);
   border-top: 3px solid #35796a;
   padding: 23px 26px;
   border-radius: 4px;
+}
+.site-summary,
+.panel + .record {
+  margin-block: 22px;
+}
+.site-summary .detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin-bottom: 0;
+}
+.site-summary dd {
+  font-size: 1.6rem;
+  font-weight: 500;
 }
 .fields,
 .audit-filters {
@@ -540,7 +554,12 @@ summary::marker {
   color: var(--ink);
   letter-spacing: -1px;
 }
+.chart .recharts-wrapper,
+.chart .recharts-surface {
+  max-width: 100%;
+}
 .chart {
+  contain: inline-size;
   width: 100%;
   height: 208px;
 }
@@ -818,6 +837,9 @@ progress::-webkit-progress-value {
 .action-form small {
   grid-column: 1/-1;
 }
+.record aside .timeline strong {
+  font-weight: 600;
+}
 .action-form .form-footer {
   justify-self: end;
 }
@@ -864,7 +886,7 @@ progress::-webkit-progress-value {
   margin-top: 10px;
   min-height: 46px;
 }
-@media (max-width: 1200px) {
+@media (max-width: 1260px) {
   .masthead {
     flex-wrap: wrap;
     gap: 12px;
@@ -1082,5 +1104,23 @@ progress::-webkit-progress-value {
   .search-form label {
     flex: 1;
     min-width: 140px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .fields:has(> .field:nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .fields:has(> .field:nth-child(7)) .field:nth-child(2) {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 760px) {
+  .dashboard h2:has(+ small) {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .dashboard .table-wrap {
+    margin-top: 12px;
   }
 }

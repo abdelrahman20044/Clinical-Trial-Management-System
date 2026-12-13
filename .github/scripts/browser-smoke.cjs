@@ -37,7 +37,7 @@ async function smoke() {
 
     const desktop = { width: 1440, height: 1000 };
     const mobile = { width: 390, height: 844 };
-    async function capture(name) {
+    async function capture(name, fullPage = true) {
       await page
         .locator(".notice")
         .filter({ hasText: /Loading/ })
@@ -56,7 +56,7 @@ async function smoke() {
       );
       await page.screenshot({
         path: output + "/" + name + ".png",
-        fullPage: true,
+        fullPage,
       });
     }
     const health = await page.request.get(origin + "/api/health");
@@ -94,7 +94,7 @@ async function smoke() {
     await page.setViewportSize(mobile);
     await button("Menu").click();
     await link("Users").waitFor();
-    await capture("09-admin-menu");
+    await capture("09-admin-menu", false);
     await link("Users").click();
     await heading("Users").waitFor();
     await page.locator("tbody tr").first().waitFor();
@@ -271,7 +271,39 @@ async function smoke() {
     await page.locator(".recharts-surface").first().waitFor();
     await capture("20-tablet-overview");
     await page.setViewportSize(mobile);
+    // Recharts redraws on the next ResizeObserver notification.
+    await page.waitForFunction(() => {
+      const chart = document.querySelector(".chart");
+      const svg = chart?.querySelector(".recharts-surface");
+      return (
+        svg &&
+        svg.clientWidth > 0 &&
+        Math.abs(svg.viewBox.baseVal.width - chart.clientWidth) <= 1
+      );
+    });
     await capture("21-mobile-overview");
+    await page.reload();
+    await page.locator(".recharts-surface").first().waitFor();
+    await capture("22-phone-reload");
+    for (const role of ["pi", "cra", "ctm"]) {
+      await button("Sign out").click();
+      await heading("Clinical Trial Management").waitFor();
+      await signIn(role);
+      await button("Menu").click();
+      await link("Studies").waitFor();
+      assert.equal(await link("Users").count(), 0);
+      assert.equal(await link("Audit trail").count(), role === "pi" ? 0 : 1);
+      await page.keyboard.press("Escape");
+      await button("Menu").waitFor();
+      await page.setViewportSize(desktop);
+      await link("Participants").waitFor();
+      assert.equal(await link("Users").count(), 0);
+      assert.equal(await link("Audit trail").count(), role === "pi" ? 0 : 1);
+      await page.setViewportSize(mobile);
+    }
+    console.log(
+      "Checked all five roles, phone and tablet navigation, and inline rescheduling.",
+    );
     assert.deepEqual(errors, [], "The app emitted uncaught browser errors.");
     console.log(
       "Chromium verified study setup, enrollment, and generated visits.",
